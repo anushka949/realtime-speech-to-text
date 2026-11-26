@@ -1,0 +1,34 @@
+# React / Node
+node_modules/
+dist/
+*.log
+
+# Spring Boot / Java
+target/
+.gradle/
+build/
+*.class
+
+# Editor-local files
+.idea/
+
+# Previous local Python setup and generated files
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Local secrets; a documented example can be committed later
+.env
+.env.*
+!.env.example
+
+# Local data and model downloads
+data/
+models/
+*.db
+*.sqlite3
+
+# Operating-system files
+.DS_Store
