@@ -1,108 +1,90 @@
-# Real-time Speech to Text
+﻿# Real-time Speech to Text
 
-A multilingual transcription application built step by step with **React,
-Spring Boot, and PostgreSQL**.
+A dashboard for dictating in Hindi, English, or a mix of both. Review the text as it arrives, save it to PostgreSQL, and edit or delete it from the same dashboard.
 
-Current status: Spring Boot backend with PostgreSQL integration and
-transcript create, read, update, and delete APIs implemented.
-React frontend, speech recognition, and deployment are pending.
+## Architecture
 
-## How the pieces fit together
+```mermaid
+flowchart LR
+    Browser["React dashboard and microphone"]
+    Backend["Spring Boot"]
+    Gemini["Google Gemini Live"]
+    Database[("PostgreSQL")]
 
-- **React:** displays the dashboard, captures microphone audio, and shows live
-  transcription updates and saved history.
-- **Spring Boot:** exposes APIs, validates requests, coordinates transcription,
-  and manages transcript history.
-- **PostgreSQL:** stores transcript records so they survive restarts.
-- **Self-hosted speech recognition service:** runs an open-source model such as
-  Whisper and returns text to Spring Boot. We will choose and explain its
-  runtime at the transcription step.
-
-The planned flow is microphone -> React -> Spring Boot -> speech model ->
-Spring Boot -> React. Saving a transcript uses Spring Boot -> PostgreSQL.
-
-The speech model is pretrained; we are building an application that integrates
-it. Mixed Hindi/English accuracy and live-update delay need testing with real
-speech. Incremental transcription is an implementation task, not something
-guaranteed merely by choosing a model.
-
-## Learning roadmap
-
-| Step | Build | Learn |
-| --- | --- | --- |
-| 1 | Spring Boot application with a health endpoint | Maven Wrapper, application startup, controllers, HTTP, JSON |
-| 2 | PostgreSQL connection and transcript table | Configuration, relational data, IDs, entities |
-| 3 | Transcript CRUD endpoints | Controller/service/repository layers, validation, error handling |
-| 4 | React dashboard connected to the backend | Components, state, HTTP requests, loading/error states |
-| 5 | Transcribe one short audio recording | Audio formats, model integration, transcription vs translation |
-| 6 | Live microphone and incremental text | Permissions, WebSockets, audio chunks, partial/final results |
-| 7 | Save live sessions and manage history | Integrating recording, persistence, and the dashboard |
-| 8 | Verify, deploy, and prepare the interview walkthrough | Tests, latency, HTTPS, environment variables, hosting |
-
-Each step will be explained before its code changes. CRUD means **create,
-read, update, and delete**.
-
-## Step 1A: generate the Spring Boot project
-
-Spring Initializr creates the starting files, dependency configuration, and
-build wrapper. It saves us from writing build setup by hand.
-
-Visit <https://start.spring.io/> and choose:
-
-| Setting | Value |
-| --- | --- |
-| Project | Maven |
-| Language | Java |
-| Spring Boot | Current stable release; avoid SNAPSHOT and milestone versions |
-| Group | `com.example` |
-| Artifact | `transcription` |
-| Name | `transcription` |
-| Package name | `com.example.transcription` |
-| Packaging | Jar |
-| Java | 21 |
-| Dependency | Spring Web |
-
-Generate and extract the ZIP. Put its **contents** inside a `backend/` folder
-in this repository. Check that the resulting paths include:
-
-```text
-realtime-speech-to-text/
-  backend/
-    pom.xml
-    mvnw
-    mvnw.cmd
-    .mvn/
-    src/
-  README.md
+    Browser <-->|"WebSocket: audio and transcript updates"| Backend
+    Backend <-->|"WebSocket: Google-hosted speech recognition"| Gemini
+    Browser <-->|"REST: save, list, edit, delete"| Backend
+    Backend <-->|"JPA and JDBC"| Database
 ```
 
-Include the hidden `.mvn` folder when moving files. The `frontend/` folder will
-be added when we reach React.
+React captures microphone audio. Spring Boot forwards it to Gemini Live and returns transcription updates to the editor. Clicking **Save transcript** sends the reviewed text to Spring Boot, which writes it to PostgreSQL. Spring Boot reads the Gemini API key on the server.
 
-- `pom.xml` declares dependencies and build configuration.
-- `mvnw` runs the project's Maven version on macOS/Linux. A system Maven
-  installation is not required. The first run needs internet access.
-- `src/main/java` contains Java application code.
-- `src/main/resources` contains configuration.
-- `src/test/java` contains tests.
+## Run locally on Windows
 
-We will add Spring Data JPA and the PostgreSQL driver at the database step,
-together with their configuration. For this first step, Spring Web is enough.
+You need **JDK 21**, **Node.js 22.12 or newer**, a running **PostgreSQL** instance, and a Gemini API key with access to `gemini-3.1-flash-live-preview`. Open PowerShell at the repository root for each set of commands.
 
-## Interview explanation to develop as we build
+### 1. Prepare PostgreSQL
 
-"I used React for the dashboard and microphone controls, Spring Boot for the
-API and application logic, and PostgreSQL for persistent transcript history.
-The backend calls a self-hosted speech recognition model to convert audio to
-text. React receives transcription updates and lets users save, view, edit,
-and delete transcripts."
+For a fresh installation, connect as the PostgreSQL administrator in pgAdmin or psql. Run these statements separately. Choose your own password and replace `your-local-db-password`.
 
-This describes the intended final project. As we implement it, we will record
-what actually works, how it was tested, and its limitations so the final
-explanation stays accurate.
+```sql
+CREATE ROLE transcription_user LOGIN PASSWORD 'your-local-db-password';
+CREATE DATABASE transcription_db OWNER transcription_user;
+```
 
-## References
+If the role and database already exist, use their current credentials. The default database address is `localhost:5432`. For a different setup, set `SPRING_DATASOURCE_URL` and `SPRING_DATASOURCE_USERNAME` in your backend environment.
 
-- [Spring's REST service guide](https://spring.io/guides/gs/rest-service/)
-- [Spring Boot system requirements](https://docs.spring.io/spring-boot/system-requirements.html)
-- [Vite setup guide](https://vite.dev/guide/)
+If you already have the project-local PostgreSQL installation under `data`, check its status with:
+
+```powershell
+.\data\postgresql\pgsql\bin\pg_ctl.exe -D .\data\postgresql\cluster status
+```
+
+If it is stopped, run:
+
+```powershell
+.\data\postgresql\pgsql\bin\pg_ctl.exe -D .\data\postgresql\cluster -l .\data\postgresql\server.log -w start
+```
+
+### 2. Configure and start Spring Boot
+
+In **Terminal 1**, enter the backend folder and copy the example on first setup:
+
+```powershell
+cd .\backend
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+Open `backend/.env` in your editor. Set `DB_PASSWORD` to the password for `transcription_user` and `GEMINI_API_KEY` to your key. The file is ignored by Git. You can optionally set `GEMINI_LIVE_MODEL` for another supported Live model.
+
+Check that Maven uses Java 21, then start Spring Boot:
+
+```powershell
+.\mvnw.cmd -version
+.\mvnw.cmd spring-boot:run
+```
+
+If Maven reports an older Java version, set `$env:JAVA_HOME` to your JDK 21 installation directory and repeat the commands. Leave Terminal 1 open once you see `Started TranscriptionApplication`. The backend listens on port `8080`.
+
+### 3. Start React
+
+In **Terminal 2**, run:
+
+```powershell
+cd .\frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+Open the **Local** URL printed by Vite, usually [http://localhost:5173/](http://localhost:5173/). Vite forwards both the REST requests and WebSocket connection to Spring Boot during local development.
+
+### 4. Try the demo
+
+1. Click **Start microphone**, allow access, and wait for **Listening**.
+2. Say “आज की meeting starts at ten.” Check that the draft includes both Hindi and English words.
+3. Click **Stop microphone**, correct the draft if needed, then click **Save transcript**.
+4. Refresh and confirm that your transcript appears under **Saved transcripts**. Try editing and deleting the test entry.
+
+## Deployment
+
+Use HTTPS for browser microphone access. Route `/api` calls and WebSocket upgrades for `/api/live-transcription` to Spring Boot. Configure the hosted PostgreSQL credentials and Gemini API key on the server. Add authentication and usage limits before exposing the live API publicly.
