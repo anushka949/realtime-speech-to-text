@@ -2,6 +2,8 @@
 
 A dashboard for dictating in Hindi, English, or a mix of both. Review the text as it arrives, save it to PostgreSQL, and edit or delete it from the same dashboard.
 
+[Open the live demo](https://realtime-speech-to-text-kkbm.onrender.com/)
+
 ## Architecture
 
 ```mermaid
@@ -84,32 +86,3 @@ Open the **Local** URL printed by Vite, usually [http://localhost:5173/](http://
 2. Say “आज की meeting starts at ten.” Check that the draft includes both Hindi and English words.
 3. Click **Stop microphone**, correct the draft if needed, then click **Save transcript**.
 4. Refresh and confirm that your transcript appears under **Saved transcripts**. Try editing and deleting the test entry.
-
-## Deploy a demo on Render
-
-The root `Dockerfile` builds React and packages it inside the Spring Boot JAR.
-Render serves the dashboard and WebSocket from one HTTPS address.
-
-1. Push the deployment files to GitHub. In Render, create a **Postgres** database
-   named `transcription-db`. Note the internal hostname, database name, username,
-   and password from the database's **Info** page.
-2. In Render, create a **Web Service** from the GitHub repository. Select
-   branch `main`, runtime **Docker**, and the same region as PostgreSQL.
-   Leave **Root Directory** blank and use the root Dockerfile.
-3. Add these environment variables in the web service dashboard:
-
-   | Variable | Value |
-   | --- | --- |
-   | `SPRING_DATASOURCE_URL` | `jdbc:postgresql://INTERNAL_HOST:5432/DATABASE_NAME?sslmode=require` |
-   | `SPRING_DATASOURCE_USERNAME` | The hosted PostgreSQL username |
-   | `DB_PASSWORD` | The hosted PostgreSQL password |
-   | `GEMINI_API_KEY` | Your Gemini API key |
-
-4. Set the health check path to `/api/health` and click **Deploy Web Service**.
-   Wait for Render to mark the service live.
-5. Open the `onrender.com` URL and run the Hindi-English microphone demo.
-   Confirm that a saved transcript survives a refresh.
-
-The deployment uses a separate PostgreSQL database. Local transcript history
-stays on your machine. Render's free Postgres expires after 30 days, and a free
-web service can take a minute to start after being idle.
