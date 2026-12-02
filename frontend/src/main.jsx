@@ -16,6 +16,7 @@ function App() {
   const live = useLiveTranscription((text) => setDraft((current) => current + text))
   const recording = live.status !== 'idle'
   const busy = loading || saving || recording
+  const[darkMode, setDarkMode] = useState(false); 
   const microphoneStatus = {
     idle: 'Microphone off',
     connecting: 'Connecting to Gemini Live…',
@@ -132,6 +133,7 @@ function App() {
             <button type="submit" disabled={busy || Boolean(loadError) || !draft.trim()}>
               {editingId === null ? 'Save transcript' : 'Save changes'}
             </button>
+            <button onClick={()=> setDarkMode(!darkMode)} >{darkMode? "light Mode" : "DarkMode"}</button>
             {editingId !== null && (
               <button type="button" className="secondary" disabled={saving || recording} onClick={resetEditor}>
                 Cancel edit
@@ -167,6 +169,7 @@ function App() {
                   <button type="button" className="danger" disabled={busy} onClick={() => remove(transcript.id)}>
                     Delete
                   </button>
+                  
                 </div>
               </li>
             ))}

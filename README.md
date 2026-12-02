@@ -85,4 +85,4 @@ Open the **Local** URL printed by Vite, usually [http://localhost:5173/](http://
 1. Click **Start microphone**, allow access, and wait for **Listening**.
 2. Say “आज की meeting starts at ten.” Check that the draft includes both Hindi and English words.
 3. Click **Stop microphone**, correct the draft if needed, then click **Save transcript**.
-4. Refresh and confirm that your transcript appears under **Saved transcripts**. Try editing and deleting the test entry.
+4. Refresh and confirm that your transcript appears under **Saved transcripts**. Try editing and deleting the test entry.   

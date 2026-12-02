@@ -28,6 +28,16 @@ h2 { margin: 0; font-size: 1.25rem; letter-spacing: -.02em; }
   border-radius: 1.25rem;
   box-shadow: 0 .6rem 1.75rem #17244308;
 }
+.dark{
+  background-color: #15254b;
+  color:white;
+  min-hight: 100vh;
+}
+.light{
+ background-color: white;
+  color:black;
+  min-hight: 100vh;
+}
 
 .microphone, .history-heading {
   display: flex;
