@@ -26,6 +26,7 @@ __pycache__/
 
 # Local data and model downloads
 data/
+uploads/
 models/
 *.db
 *.sqlite3

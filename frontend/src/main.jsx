@@ -14,15 +14,29 @@ function App() {
   const [message, setMessage] = useState('')
   const [actionError, setActionError] = useState('')
   const live = useLiveTranscription((text) => setDraft((current) => current + text))
+  const [previewAudioUrls, setPreviewAudioUrls] = useState([])
   const recording = live.status !== 'idle'
   const busy = loading || saving || recording
-  const[darkMode, setDarkMode] = useState(false); 
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('transcript-theme') === 'dark')
+
+  useEffect(() => {
+    const theme = darkMode ? 'dark' : 'light'
+    document.documentElement.dataset.theme = theme
+    localStorage.setItem('transcript-theme', theme)
+  }, [darkMode])
+
   const microphoneStatus = {
     idle: 'Microphone off',
     connecting: 'Connecting to Gemini Live…',
     listening: 'Listening…',
     finishing: 'Finishing transcription…',
   }[live.status]
+
+  useEffect(() => {
+    const urls = live.audioBlobs.map((blob) => URL.createObjectURL(blob))
+    setPreviewAudioUrls(urls)
+    return () => urls.forEach((url) => URL.revokeObjectURL(url))
+  }, [live.audioBlobs])
 
   async function loadHistory() {
     setLoading(true)
@@ -43,6 +57,7 @@ function App() {
   function resetEditor() {
     setEditingId(null)
     setDraft('')
+    live.clearAudio()
   }
 
   async function save(event) {
@@ -54,10 +69,10 @@ function App() {
     setMessage('')
     try {
       if (editingId === null) {
-        const created = await createTranscript(draft.trim())
+        const created = await createTranscript(draft.trim(), live.audioBlobs)
         setTranscripts((history) => [created, ...history])
       } else {
-        const updated = await updateTranscript(editingId, draft.trim())
+        const updated = await updateTranscript(editingId, draft.trim(), live.audioBlobs)
         setTranscripts((history) => history.map((item) => item.id === updated.id ? updated : item))
       }
       resetEditor()
@@ -88,6 +103,7 @@ function App() {
   }
 
   function edit(transcript) {
+    live.clearAudio()
     setEditingId(transcript.id)
     setDraft(transcript.text)
     setMessage('')
@@ -98,7 +114,12 @@ function App() {
   return (
     <main>
       <header className="page-header">
-        <h1>Transcript dashboard</h1>
+        <div className="header-title">
+          <h1>Transcript dashboard</h1>
+          <button type="button" className="secondary" onClick={() => setDarkMode((current) => !current)}>
+            {darkMode ? 'Light mode' : 'Dark mode'}
+          </button>
+        </div>
         <p>Speak in Hindi, English, or a mix of both. Review the text before saving it.</p>
       </header>
       <div className="workspace">
@@ -129,11 +150,18 @@ function App() {
             rows={9}
             required
           />
+          {previewAudioUrls.length > 0 && (
+            <div className="audio-preview">
+              <span className="audio-label">Recorded audio (will save with transcript)</span>
+              {previewAudioUrls.map((url) => (
+                <audio key={url} className="audio-player" controls src={url} />
+              ))}
+            </div>
+          )}
           <div className="actions editor-actions">
             <button type="submit" disabled={busy || Boolean(loadError) || !draft.trim()}>
               {editingId === null ? 'Save transcript' : 'Save changes'}
             </button>
-            <button onClick={()=> setDarkMode(!darkMode)} >{darkMode? "light Mode" : "DarkMode"}</button>
             {editingId !== null && (
               <button type="button" className="secondary" disabled={saving || recording} onClick={resetEditor}>
                 Cancel edit
@@ -162,6 +190,9 @@ function App() {
                   {new Date(transcript.createdAt).toLocaleString()}
                 </time>
                 <p className="transcript" dir="auto">{transcript.text}</p>
+                {(transcript.audioUrls ?? (transcript.audioUrl ? [transcript.audioUrl] : [])).map((url) => (
+                  <audio key={url} className="audio-player" controls preload="metadata" src={url} />
+                ))}
                 <div className="actions">
                   <button type="button" className="secondary" disabled={busy} onClick={() => edit(transcript)}>
                     Edit

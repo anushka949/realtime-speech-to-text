@@ -8,18 +8,41 @@ A dashboard for dictating in Hindi, English, or a mix of both. Review the text a
 
 ```mermaid
 flowchart LR
-    Browser["React dashboard and microphone"]
-    Backend["Spring Boot"]
-    Gemini["Google Gemini Live"]
-    Database[("PostgreSQL")]
+    subgraph Browser["Browser / React"]
+        Mic["Microphone stream"]
+        Worklet["AudioWorklet"]
+        Recorder["MediaRecorder"]
+        Editor["Transcript editor"]
+        History["Saved history and audio player"]
+        Mic --> Worklet
+        Mic --> Recorder
+    end
 
-    Browser <-->|"WebSocket: audio and transcript updates"| Backend
-    Backend <-->|"WebSocket: Google-hosted speech recognition"| Gemini
-    Browser <-->|"REST: save, list, edit, delete"| Backend
-    Backend <-->|"JPA and JDBC"| Database
+    subgraph Backend["Spring Boot"]
+        Live["Live transcription WebSocket"]
+        API["Transcript REST API"]
+    end
+
+    Gemini["Google Gemini Live"]
+    Database[("PostgreSQL: transcripts and audio metadata")]
+    Storage[("Disk: recorded audio files")]
+
+    Worklet -->|"PCM chunks over WebSocket"| Live
+    Live <-->|"Live audio and transcript text"| Gemini
+    Live -->|"Transcript updates"| Editor
+    Recorder -->|"Playable clip after Stop"| Editor
+    Editor -->|"POST or PUT: text and audio files on Save"| API
+    API <-->|"Read and write transcript records via JPA"| Database
+    API <-->|"Write and read clips via AudioStorageService"| Storage
+    History -->|"GET /api/transcripts and recording URLs"| API
+    API -->|"Transcript list and audio responses"| History
 ```
 
-React captures microphone audio. Spring Boot forwards it to Gemini Live and returns transcription updates to the editor. Clicking **Save transcript** sends the reviewed text to Spring Boot, which writes it to PostgreSQL. Spring Boot reads the Gemini API key on the server.
+React uses one microphone stream for live transcription and recording. The AudioWorklet sends PCM audio over the existing WebSocket to Spring Boot, which forwards it to Gemini Live and returns text to the editor. The browser's MediaRecorder creates a playable clip each time you stop the microphone.
+
+Preview clips before saving. **Save transcript** or **Save changes** uploads the reviewed text and any new clips in one multipart request. Spring Boot stores audio files in `uploads/audio` relative to its working directory by default and links them to the transcript in PostgreSQL. The first clip uses the transcript's audio columns and further clips use the `transcript_additional_recordings` table. Saved clips play directly from transcript history. For hosted deployments, set `AUDIO_STORAGE_DIR` to a mounted persistent volume.
+
+Use the dashboard header button to switch between light and dark mode. The browser remembers your selection.
 
 ## Run locally on Windows
 
